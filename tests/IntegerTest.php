@@ -34,7 +34,10 @@ class IntegerTest extends TestCase
         ];
         $validator = new Validator();
         $validator->set($array, $rules);
-        self::assertCount(4, $validator->getErros());
+        self::assertCount(2, $validator->getErros());
+        self::assertArrayHasKey('testIntError', $validator->getErros());
+        self::assertArrayHasKey('testLeftZero', $validator->getErros());
+        self::assertArrayNotHasKey('testIntZero', $validator->getErros());
     }
 
     public function testIntegerTyped(): void
@@ -51,6 +54,17 @@ class IntegerTest extends TestCase
         $validator = new Validator();
         $validator->set($array, $rules);
         self::assertCount(3, $validator->getErros());
+    }
+
+    public function testIntegerTypedRejectsFloat(): void
+    {
+        $array = ['float' => 1.5];
+        $rules = ['float' => 'integer'];
+        $validator = new Validator();
+        $validator->set($array, $rules);
+
+        self::assertCount(1, $validator->getErros());
+        self::assertArrayHasKey('float', $validator->getErros());
     }
 
     public function testIntegerWithCustomMessage(): void
@@ -70,6 +84,21 @@ class IntegerTest extends TestCase
         $rules = ['numero' => 'int', 'negativo' => 'int'];
         $validator = new Validator();
         $validator->set($array, $rules);
+        self::assertCount(0, $validator->getErros());
+    }
+
+    public function testFloatWithZero(): void
+    {
+        $array = [
+            'stringZero' => '0',
+            'stringFloatZero' => '0.0',
+            'typedZero' => 0,
+            'typedFloatZero' => 0.0,
+        ];
+        $rules = array_fill_keys(array_keys($array), 'float');
+        $validator = new Validator();
+        $validator->set($array, $rules);
+
         self::assertCount(0, $validator->getErros());
     }
 

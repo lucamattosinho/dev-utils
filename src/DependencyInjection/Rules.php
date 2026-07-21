@@ -392,7 +392,7 @@ class Rules
 
     protected function validateFloating(string $field = '', ?string $value = null, ?string $message = null): void
     {
-        if (!filter_var($value, FILTER_VALIDATE_FLOAT)) {
+        if (filter_var($value, FILTER_VALIDATE_FLOAT) === false) {
             $this->errors[$field] = !empty($message) ?
                 $message : "O campo $field deve ser do tipo real(flutuante)!";
         }
