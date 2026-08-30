@@ -341,6 +341,66 @@ class StringTest extends TestCase
         self::assertValidatorErrorCount(1, $array, $rules);
     }
 
+    public function testRegexWithAlternationAndAnotherRule(): void
+    {
+        $array = [
+            'testValidFirstOption' => 'foo',
+            'testValidSecondOption' => 'bar',
+            'testError' => 'baz',
+        ];
+        $rules = [
+            'testValidFirstOption' => 'regex:/^(foo|bar)$/|required',
+            'testValidSecondOption' => 'regex:/^(foo|bar)$/|required',
+            'testError' => 'regex:/^(foo|bar)$/|required',
+        ];
+
+        self::assertValidatorErrorCount(1, $array, $rules);
+    }
+
+    public function testRegexWithCommaAndCustomMessage(): void
+    {
+        $array = [
+            'testValid' => '1,2',
+            'testError' => '1;2',
+        ];
+        $rules = [
+            'testValid' => 'regex:/^[0-9],[0-9]$/, Formato inválido',
+            'testError' => 'regex:/^[0-9],[0-9]$/, Formato inválido',
+        ];
+        $validator = $this->validate($array, $rules);
+
+        self::assertCount(1, $validator->getErros());
+        self::assertSame('Formato inválido', $validator->getErros()['testError']);
+    }
+
+    public function testRegexWithColon(): void
+    {
+        self::assertValidatorErrorCount(
+            1,
+            ['testValid' => 'foo', 'testError' => 'baz'],
+            ['testValid' => 'regex:/^(?:foo|bar)$/', 'testError' => 'regex:/^(?:foo|bar)$/']
+        );
+    }
+
+    public function testRegexWithEscapedDelimiter(): void
+    {
+        self::assertValidatorErrorCount(
+            1,
+            ['testValid' => 'https://example.com', 'testError' => 'http://example.com'],
+            [
+                'testValid' => 'regex:/^https:\/\/example\.com$/',
+                'testError' => 'regex:/^https:\/\/example\.com$/',
+            ]
+        );
+    }
+
+    public function testInvalidRegexRule(): void
+    {
+        $validator = $this->validate(['field' => 'foo'], ['field' => 'regex:/[a-/']);
+
+        self::assertSame('A regra regex do campo field é inválida!', $validator->getErros()['field']);
+    }
+
     public function testNotSpace(): void
     {
         $array = [

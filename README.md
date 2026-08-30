@@ -223,6 +223,20 @@ Complete list of available validators in the library. Use them in your validatio
 | regex             | Custom regular expression validation |
 | upper             | All uppercase characters             |
 
+### Custom Regex Validation
+
+Use `regex:` followed by a valid PCRE pattern. Add `^` and `$` when the entire value must match the pattern.
+
+```php
+$rules = [
+    'postalCode' => 'regex:/^\d{5}-\d{3}$/',
+    'status' => 'regex:/^(draft|published)$/|required',
+    'coordinates' => 'regex:/^\d+,\d+$/, Invalid coordinates format',
+];
+```
+
+Regular expressions may contain pipe (`|`), comma (`,`) and colon (`:`) characters. A custom message may be added after the completed pattern, separated by a comma.
+
 ### Brazilian Data Validators
 
 | Validator             | Description                                     |

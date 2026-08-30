@@ -137,6 +137,108 @@ class Rules
         return ($bom ? $bomchar : '') . $string;
     }
 
+    /**
+     * @return array<int, string>
+     */
+    private function splitPipeRules(string $rules): array
+    {
+        $rulesConf = [];
+        $currentRule = '';
+        $regexDelimiter = null;
+        $isEscaped = false;
+        $length = strlen($rules);
+
+        for ($index = 0; $index < $length; $index++) {
+            $character = $rules[$index];
+
+            if ($regexDelimiter !== null) {
+                $currentRule .= $character;
+
+                if ($isEscaped) {
+                    $isEscaped = false;
+                    continue;
+                }
+
+                if ($character === '\\') {
+                    $isEscaped = true;
+                    continue;
+                }
+
+                if ($character === $regexDelimiter) {
+                    $regexDelimiter = null;
+                }
+
+                continue;
+            }
+
+            if (preg_match('/^\s*regex:\s*$/i', $currentRule) === 1) {
+                $regexDelimiter = $character;
+                $currentRule .= $character;
+                continue;
+            }
+
+            if ($character === '|') {
+                $rulesConf[] = trim($currentRule);
+                $currentRule = '';
+                continue;
+            }
+
+            $currentRule .= $character;
+        }
+
+        $rulesConf[] = trim($currentRule);
+
+        return $rulesConf;
+    }
+
+    /**
+     * @return array{string, ?string}
+     */
+    private function parseRegexRule(string $rule): array
+    {
+        $regex = ltrim(substr($rule, strlen('regex:')));
+        if ($regex === '') {
+            return [$regex, null];
+        }
+
+        $delimiter = $regex[0];
+        if (ctype_alnum($delimiter) || ctype_space($delimiter) || $delimiter === '\\') {
+            return [$regex, null];
+        }
+
+        $isEscaped = false;
+        $length = strlen($regex);
+        for ($index = 1; $index < $length; $index++) {
+            $character = $regex[$index];
+
+            if ($isEscaped) {
+                $isEscaped = false;
+                continue;
+            }
+
+            if ($character === '\\') {
+                $isEscaped = true;
+                continue;
+            }
+
+            if ($character !== $delimiter) {
+                continue;
+            }
+
+            $end = $index + 1;
+            while ($end < $length && ctype_alpha($regex[$end])) {
+                $end++;
+            }
+
+            $message = ltrim(substr($regex, $end));
+            $message = str_starts_with($message, ',') ? trim(substr($message, 1)) : null;
+
+            return [substr($regex, 0, $end), $message];
+        }
+
+        return [$regex, null];
+    }
+
     public static function functionsValidation(): array
     {
         $data = self::functionsValidationAtoL();
@@ -270,20 +372,40 @@ class Rules
                 if (json_last_error() !== JSON_ERROR_NONE) {
                     $rulesArray = [];
                     // Suporte ao padrão PIPE, exemplo: 'int|required|min:14|max:14'.
-                    $rulesConf = explode('|', trim($rules));
+                    $rulesConf = $this->splitPipeRules(trim($rules));
                     if (
                         !in_array('optional', $rulesConf)
                         || (in_array('optional', $rulesConf) && !empty($value) && $value !== 'null')
                     ) {
                         foreach ($rulesConf as $valueRuleConf) {
-                            $conf = preg_split('/[\,]/', trim($valueRuleConf), 2);
-                            $ruleArrayConf = explode(':', is_array($conf) ? $conf[0] : '');
-                            $regEx = (trim(strtolower($ruleArrayConf[0])) == 'regex') ? true : false;
+                            $valueRuleConf = trim($valueRuleConf);
+                            $regEx = str_starts_with(strtolower($valueRuleConf), 'regex:');
+                            $regexMessage = null;
 
-                            if (isset($ruleArrayConf[1]) && (strpos($valueRuleConf, ';') > 0) && !$regEx) {
+                            if ($regEx) {
+                                [$regex, $regexMessage] = $this->parseRegexRule($valueRuleConf);
+                                $ruleArrayConf = ['regex', $regex];
+                                $conf = null;
+                            } else {
+                                $conf = preg_split('/[\,]/', $valueRuleConf, 2);
+                                $ruleArrayConf = explode(':', is_array($conf) ? $conf[0] : '');
+                            }
+
+                            if (
+                                isset($ruleArrayConf[1])
+                                && is_string($ruleArrayConf[1])
+                                && (strpos($valueRuleConf, ';') > 0)
+                                && !$regEx
+                            ) {
                                 $ruleArrayConf[1] = explode(';', $ruleArrayConf[1]);
                             }
-                            if (is_array($conf) && array_key_exists(1, $conf) && !empty($conf[1])) {
+                            if ($regEx && !empty($regexMessage)) {
+                                $rulesArray['mensagem'] = trim(strip_tags($regexMessage));
+                            } elseif (
+                                is_array($conf)
+                                && array_key_exists(1, $conf)
+                                && !empty($conf[1])
+                            ) {
                                 $rulesArray['mensagem'] = trim(strip_tags($conf[1]));
                             }
                             $keyConf = $ruleArrayConf[0];

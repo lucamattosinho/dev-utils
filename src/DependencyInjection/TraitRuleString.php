@@ -274,7 +274,13 @@ trait TraitRuleString
         string $value = '',
         ?string $message = '',
     ): void {
-        if (!preg_match($rule, $value) !== false) {
+        $result = @preg_match($rule, $value);
+        if ($result === false) {
+            $this->errors[$field] = "A regra regex do campo $field é inválida!";
+            return;
+        }
+
+        if ($result !== 1) {
             $this->errors[$field] = !empty($message) ?
                 $message : "O campo $field precisa conter um valor com formato válido!";
         }
